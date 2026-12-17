@@ -112,7 +112,37 @@ export async function updateSlot(form: FormData) {
   await requireAdmin()
   const id = form.get('id')
   if (!uuid(id)) finish(form, 'invalid')
-  const { error } = await database().from('time_slots').update({ active: form.get('enabled') === 'true' }).eq('id', id)
+  const db = database()
+  const active = form.get('enabled') === 'true'
+  let { error } = await db.from('time_slots').update({ active, weekly_managed: false }).eq('id', id)
+  if (error?.code === 'PGRST204') {
+    ({ error } = await db.from('time_slots').update({ active }).eq('id', id))
+  }
   settingRefresh()
   finish(form, error ? 'error' : 'ok')
+}
+
+
+export async function saveWeeklyHours(form: FormData) {
+  await requireAdmin()
+  const days: Record<string, string[]> = {}
+  for (let weekday = 0; weekday < 7; weekday += 1) {
+    const input = String(form.get(`hours-${weekday}`) ?? '').trim()
+    const times = [...new Set(input.split(/[\s,]+/).filter(Boolean))].sort()
+    if (times.length > 12 || times.some(time => !clockPattern.test(time))) finish(form, 'hours')
+    if (form.get(`open-${weekday}`) !== 'yes') continue
+    if (!times.length) finish(form, 'hours')
+    days[String(weekday)] = times
+  }
+  const { error } = await database().rpc('sync_weekly_slots', { p_days: days })
+  if (error) {
+  console.error('Error horario semanal:', {
+    code: error.code,
+    message: error.message,
+    details: error.details,
+    hint: error.hint,
+  })
+}
+  settingRefresh()
+  finish(form, error ? 'error' : 'hours_saved')
 }

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState, type FormEvent } from 'react'
 import { useCart } from './cart'
-import { argentinaPhone, cartKey, describeItem, formatSlotDay, money, remaining, type Catalog } from '@/lib/domain'
+import { argentinaPhone, buenosAiresDay, cartKey, describeItem, formatSlotDay, money, remaining, type Catalog } from '@/lib/domain'
 import { Minus, Plus } from './icons'
 
 export function Checkout({ catalog }: { catalog: Catalog }) {
@@ -26,7 +26,8 @@ export function Checkout({ catalog }: { catalog: Catalog }) {
   const zone = delivery === 'envio' ? zones.find(value => value.id === zoneId) : undefined
   const days = [...new Set(slots.map(value => value.date))]
   const hasRoom = (day: string) => slots.some(value => value.date === day && remaining(value, settings) >= mass)
-  const day = days.includes(chosenDay) ? chosenDay : days.find(hasRoom) ?? days[0]
+  const today = buenosAiresDay()
+  const day = days.includes(chosenDay) ? chosenDay : days.includes(today) ? today : days.find(hasRoom) ?? days[0]
   const daySlots = slots.filter(value => value.date === day)
   const slot = daySlots.find(value => value.id === slotId)
   const canSubmit = !demo && settings.is_open && lines.length > 0 && lines.every(line => line.details)
@@ -132,7 +133,7 @@ export function Checkout({ catalog }: { catalog: Catalog }) {
                     setChosenDay(value)
                     setSlotId('')
                   }}>
-                    <strong>{formatSlotDay(value)}</strong>
+                    <strong>{value === today ? `Hoy · ${formatSlotDay(value)}` : formatSlotDay(value)}</strong>
                     <small>{hasRoom(value) ? 'Con cupo' : 'Sin cupo para tu pedido'}</small>
                   </button>)}
                 </div>

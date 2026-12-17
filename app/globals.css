@@ -201,3 +201,10 @@ details summary { cursor: pointer; color: var(--muted); padding-block: .45rem; }
 .product-card:hover { border-color: #d1b39c; box-shadow: 0 8px 22px #3c281113; }
 .product-content { padding: 1.12rem; }
 .checkout-form, .order-summary { border-radius: 12px; box-shadow: 0 5px 22px #3c28110a; }
+
+.weekly-grid { display: grid; gap: .4rem; }
+.weekly-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: .7rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.weekly-row .weekly-day { display: flex; align-items: center; gap: .45rem; }
+.weekly-row input[type=checkbox] { appearance: auto; inline-size: 1.05rem; min-height: auto; margin: 0; accent-color: var(--accent); }
+.weekly-row input:disabled { background: var(--paper); color: var(--muted); }
+.weekly-save { justify-self: start; }

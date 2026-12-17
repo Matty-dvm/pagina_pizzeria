@@ -2,10 +2,11 @@ import Link from 'next/link'
 import { adminPassword, isAdmin } from '@/lib/admin'
 import { database, hasDatabase, orderColumns } from '@/lib/db'
 import { addDays, buenosAiresDay, isDateKey, money, orderTurn, remaining, statusFlow, statusLabel, whatsapp, type Order, type Product, type Settings, type Slot } from '@/lib/domain'
-import { addSlot, login, logout, updateOrder, updateProduct, updateSlot, updateStore } from './actions'
+import { addSlot, login, logout, updateOrder, updateProduct, updateSlot, updateStore, saveWeeklyHours } from './actions'
 import { AdminRefresh } from '@/components/admin-refresh'
 
 import { AdminNotifications } from '@/components/admin-notifications'
+import { WeeklyHours } from '@/components/weekly-hours'
 import { AdminDateFilter } from '@/components/admin-date-filter'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +17,8 @@ const notices: Record<string, string> = {
   login: 'Contraseña incorrecta.', limit: 'Hay demasiados intentos. Volvé a probar en cinco minutos.',
   error: 'No se pudo completar el cambio. Volvé a intentarlo.', invalid: 'Revisá los datos ingresados.',
   conflict: 'El pedido cambió. Revisá su estado actual.', duplicate: 'Los turnos de ese rango ya existen.',
+  hours_saved: 'Horarios semanales guardados.',
+  hours: 'En cada día abierto, cargá entre 1 y 12 horarios en formato HH:MM.',
   business: 'Cargá el alias y el WhatsApp reales antes de habilitar pedidos.',
 }
 
@@ -54,19 +57,25 @@ export default async function Page({ searchParams }: {
   </div>
 
   const db = database()
+  const scheduleSync = await db.rpc('sync_weekly_slots')
+  const scheduleAvailable = !scheduleSync.error
   let feed = db.from('orders').select(orderColumns).order('order_number', { ascending: false })
   if (orderNumber) feed = feed.eq('order_number', orderNumber)
   else if (date) feed = feed.eq('time_slots.date', date)
-  const [store, catalog, turns, orders, listed] = await Promise.all([
+  const [store, catalog, turns, orders, listed, weekly] = await Promise.all([
     db.from('store_settings').select('is_open,preorder_mode,max_pizzas_per_slot').eq('id', 1).single<Settings>(),
     db.from('products').select('id,name,available,category').order('category').order('name'),
     db.from('time_slots').select('id,date,label,max_capacity,reserved_count,active').gte('date', date ?? today).lte('date', date ?? addDays(today, 30)).order('date').order('label'),
     db.from('orders').select(orderColumns).eq('time_slots.date', productionDate).is('cancelled_at', null)
       .order('order_number'),
     feed.range(offset, offset + pageSize),
+    scheduleAvailable ? db.from('weekly_hours').select('weekday,times') : null,
   ])
   if (store.error || catalog.error || turns.error || orders.error || listed.error) throw new Error('No se pudo cargar la operación')
   const settings = store.data
+  const week = new Map((weekly?.data ?? []).map(item => [item.weekday, item.times as string[]]))
+  const weekdays = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'],
+    [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']] as const
   const products = catalog.data as Pick<Product, 'id' | 'name' | 'available' | 'category'>[]
   const slots = turns.data as (Slot & { active: boolean })[]
   const dayOrders = (orders.data as unknown as Order[])
@@ -97,7 +106,7 @@ export default async function Page({ searchParams }: {
       <div><p className="eyebrow red">OPERACIÓN DE LA PIZZERÍA</p><h1>Administración</h1></div>
       <div className="admin-toolbar"><AdminNotifications/><form action={logout}><button className="button outline">Cerrar sesión</button></form></div>
     </div>
-    {notice && <p className={`banner ${resultado === 'ok' ? '' : 'warning'}`} role="status">{notice}</p>}
+    {notice && <p className={`banner ${['ok', 'hours_saved'].includes(resultado ?? '') ? '' : 'warning'}`} role="status">{notice}</p>}
     <div className="surface form-stack">
       <p className="split"><strong>{settings.is_open ? 'Pedidos abiertos' : 'Pedidos pausados'}</strong>
         <span>{settings.preorder_mode ? 'Preventa activa' : 'Turnos solo para hoy'}</span></p>
@@ -168,7 +177,19 @@ export default async function Page({ searchParams }: {
     </section>
 
     <section className="surface form-stack">
+      <h2>Horario semanal</h2>
+      {scheduleAvailable && !weekly?.error ? <form action={saveWeeklyHours} className="form-stack">
+        <input type="hidden" name="date" value={date}/>
+        <p className="muted">Marcá los días que abrís y escribí los horarios de cada turno separados por comas. Activá preventa para mostrar días futuros.</p>
+        <div className="weekly-grid">{weekdays.map(([weekday, label]) => <WeeklyHours
+          key={`${weekday}:${(week.get(weekday) ?? []).join(',')}`} weekday={weekday} label={label} times={week.get(weekday) ?? []}/>)}</div>
+        <button className="button primary weekly-save">Guardar horario semanal</button>
+      </form> : <p className="banner warning">No se pudo cargar el horario semanal. Si todavía falta instalarlo, ejecutá la migración 003 en Supabase.</p>}
+    </section>
+
+    <section className="surface form-stack">
       <h2>Turnos de horno</h2>
+      <p className="muted">Usá los interruptores para hacer excepciones en fechas puntuales.</p>
       <ul className="summary-lines">{slots.map(slot => <li key={slot.id}>
         <span><strong>{orderTurn(slot)}</strong> · {remaining(slot, settings)} cupos libres</span>
         <form action={updateSlot}>

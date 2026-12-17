@@ -43,3 +43,9 @@ Si ya ejecutaste el esquema en Supabase, conservá tu base, tus pedidos y `.env.
 Tras iniciar sesión, el panel abre en **Todos** y muestra los pedidos más nuevos primero, incluidos los entregados y cancelados. Podés filtrar por hoy, mañana o una fecha del calendario. La campana consulta pedidos nuevos cada pocos segundos mientras el panel está abierto y visible. Guarda las lecturas en ese navegador. Cada aviso enlaza al pedido en el panel.
 
 En **Turnos de horno**, completá **Repetir hasta** para habilitar el mismo horario durante varios días. Los turnos que ya existen conservan su configuración. Activá **Preventa** para mostrar fechas futuras en el checkout.
+
+## Horario semanal
+
+Ejecutá `supabase/migrations/003_horarios_semanales.sql` en el SQL Editor del proyecto existente. Para una instalación nueva, ejecutalo después de `supabase/schema.sql`. Conservá las tablas y los pedidos actuales.
+
+En Administración, **Horario semanal** controla los turnos recurrentes de los próximos 21 días. Marcá los días abiertos e ingresá los horarios en formato `20:00, 20:30`. **Preventa** habilita las reservas para días posteriores a hoy. Los turnos que ya existían y los que modifiques puntualmente desde **Turnos de horno** se tratan como excepciones. Pausá los turnos preexistentes que quieras dejar fuera del calendario. Los pedidos ya hechos conservan su fecha y horario.

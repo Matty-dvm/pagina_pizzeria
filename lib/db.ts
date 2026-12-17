@@ -21,12 +21,16 @@ export const orderColumns = 'id,order_number,customer_name,customer_phone,delive
 export async function getCatalog(includeSlots: boolean): Promise<Catalog> {
   if (!hasDatabase()) return demo
   const db = database()
+  if (includeSlots) {
+    const { error } = await db.rpc('sync_weekly_slots')
+    if (error && error.code !== 'PGRST202') throw new Error('No se pudieron cargar los horarios semanales')
+  }
   const [settings, products, zones, slots] = await Promise.all([
     db.from('store_settings').select(settingsColumns).eq('id', 1).single<Settings>(),
     db.from('products').select(productColumns).eq('available', true).order('price'),
     includeSlots ? db.from('delivery_zones').select('id,name,fee').eq('active', true).order('name') : null,
     includeSlots ? db.from('time_slots').select('id,date,label,max_capacity,reserved_count')
-      .gte('date', buenosAiresDay()).eq('active', true).order('date').order('label').limit(200) : null,
+      .gte('date', buenosAiresDay()).eq('active', true).order('date').order('label').limit(500) : null,
   ])
   if (settings.error || products.error || zones?.error || slots?.error) throw new Error('No se pudo cargar el menú')
   const day = buenosAiresDay()

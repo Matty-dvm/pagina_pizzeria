@@ -16,6 +16,7 @@ export function AdminNotifications() {
   const [failed, setFailed] = useState(false)
   const [toast, setToast] = useState<Notice[]>([])
   const bell = useRef<HTMLButtonElement>(null)
+  const popover = useRef<HTMLElement>(null)
   const previous = useRef<Set<string> | null>(null)
 
   useEffect(() => {
@@ -71,6 +72,16 @@ export function AdminNotifications() {
   }, [router])
 
   useEffect(() => {
+    if (!open) return
+    function closeOutside(event: PointerEvent) {
+      const target = event.target
+      if (target instanceof Node && !popover.current?.contains(target) && !bell.current?.contains(target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open])
+
+  useEffect(() => {
     if (!toast.length) return
     const timer = window.setTimeout(() => setToast([]), 8500)
     return () => window.clearTimeout(timer)
@@ -92,7 +103,7 @@ export function AdminNotifications() {
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" strokeLinecap="round" strokeLinejoin="round"/></svg>
       <span>Notificaciones</span>{unread > 0 && <b aria-label={`${unread} sin leer`}>{unread}</b>}
     </button>
-    <section className="surface notification-popover" id="admin-notices" hidden={!open} aria-label="Notificaciones recientes">
+    <section ref={popover} className="surface notification-popover" id="admin-notices" hidden={!open} aria-label="Notificaciones recientes">
       <div className="split"><h2>Notificaciones</h2>{unread > 0 && <button className="text-button" onClick={() => mark(notices.map(item => item.id))}>Marcar todas como leídas</button>}</div>
       {failed && <p className="muted">La conexión se interrumpió. Reintentando…</p>}
       {notices.length === 0 && !failed && <p className="muted">Todavía no hay notificaciones.</p>}
